@@ -1,0 +1,8 @@
+{
+  "name": "Proximo",
+  "description": "Aplicativo de agendamento, fila online em tempo real e controle de disponibilidade para barbearias.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

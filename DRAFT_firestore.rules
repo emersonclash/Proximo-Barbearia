@@ -1,0 +1,317 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isVerifiedUser() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'emerson9762@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidDateStr(d) {
+      return d is string && d.size() == 10 && d.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isValidTimeStr(t) {
+      return t is string && t.size() == 5 && t.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+    }
+
+    function isValidSlotId(s) {
+      return s is string && s.size() == 16 && s.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}$');
+    }
+
+    // --- Validation Blueprints ---
+    function isValidService(data) {
+      return data.keys().hasAll([
+        'name', 'description', 'category', 'priceBrl', 'durationMinutes', 'active', 'sortOrder', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'name', 'description', 'category', 'priceBrl', 'durationMinutes', 'active', 'sortOrder', 'updatedAt'
+      ]) &&
+      data.name is string && data.name.size() >= 2 && data.name.size() <= 60 &&
+      data.description is string && data.description.size() >= 2 && data.description.size() <= 200 &&
+      data.category in ['corte', 'barba', 'combo', 'quimica', 'acabamento'] &&
+      data.priceBrl is number && data.priceBrl >= 0 && data.priceBrl <= 5000 &&
+      data.durationMinutes is number && data.durationMinutes >= 5 && data.durationMinutes <= 360 &&
+      data.active is bool &&
+      data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 1000 &&
+      data.updatedAt == request.time;
+    }
+
+    function isValidAvailabilityConfig(data) {
+      return data.keys().hasAll([
+        'sunOpen', 'monOpen', 'tueOpen', 'wedOpen', 'thuOpen', 'friOpen', 'satOpen',
+        'openTime', 'closeTime', 'hasLunchBreak', 'lunchStart', 'lunchEnd',
+        'slotIntervalMinutes', 'queueOpen', 'updatedBy', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'sunOpen', 'monOpen', 'tueOpen', 'wedOpen', 'thuOpen', 'friOpen', 'satOpen',
+        'openTime', 'closeTime', 'hasLunchBreak', 'lunchStart', 'lunchEnd',
+        'slotIntervalMinutes', 'queueOpen', 'updatedBy', 'updatedAt'
+      ]) &&
+      data.sunOpen is bool &&
+      data.monOpen is bool &&
+      data.tueOpen is bool &&
+      data.wedOpen is bool &&
+      data.thuOpen is bool &&
+      data.friOpen is bool &&
+      data.satOpen is bool &&
+      isValidTimeStr(data.openTime) &&
+      isValidTimeStr(data.closeTime) &&
+      data.hasLunchBreak is bool &&
+      isValidTimeStr(data.lunchStart) &&
+      isValidTimeStr(data.lunchEnd) &&
+      data.slotIntervalMinutes is number && data.slotIntervalMinutes in [15, 20, 30, 45, 60] &&
+      data.queueOpen is bool &&
+      data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128 &&
+      data.updatedBy == request.auth.uid &&
+      data.updatedAt == request.time;
+    }
+
+    function isValidDateOverride(data, dateId) {
+      return data.keys().hasAll([
+        'date', 'mode', 'reason', 'customOpenTime', 'customCloseTime', 'createdBy', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'date', 'mode', 'reason', 'customOpenTime', 'customCloseTime', 'createdBy', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidDateStr(data.date) &&
+      data.date == dateId &&
+      data.mode in ['blocked', 'open_exception'] &&
+      data.reason is string && data.reason.size() >= 1 && data.reason.size() <= 120 &&
+      isValidTimeStr(data.customOpenTime) &&
+      isValidTimeStr(data.customCloseTime) &&
+      data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+      data.createdAt is timestamp &&
+      data.updatedAt == request.time;
+    }
+
+    function isValidAppointment(data) {
+      return data.keys().hasAll([
+        'userId', 'clientName', 'clientPhone', 'clientEmail', 'serviceId', 'serviceName',
+        'priceBrl', 'durationMinutes', 'date', 'time', 'slotId', 'notes', 'status', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'userId', 'clientName', 'clientPhone', 'clientEmail', 'serviceId', 'serviceName',
+        'priceBrl', 'durationMinutes', 'date', 'time', 'slotId', 'notes', 'status', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.userId) &&
+      data.clientName is string && data.clientName.size() >= 2 && data.clientName.size() <= 80 &&
+      data.clientPhone is string && data.clientPhone.size() >= 8 && data.clientPhone.size() <= 24 &&
+      data.clientEmail is string && data.clientEmail.size() <= 120 &&
+      isValidId(data.serviceId) &&
+      data.serviceName is string && data.serviceName.size() >= 2 && data.serviceName.size() <= 60 &&
+      data.priceBrl is number && data.priceBrl >= 0 && data.priceBrl <= 5000 &&
+      data.durationMinutes is number && data.durationMinutes >= 5 && data.durationMinutes <= 360 &&
+      isValidDateStr(data.date) &&
+      isValidTimeStr(data.time) &&
+      isValidSlotId(data.slotId) &&
+      data.notes is string && data.notes.size() <= 240 &&
+      data.status in ['confirmed', 'in_progress', 'completed', 'cancelled'] &&
+      data.createdAt is timestamp &&
+      data.updatedAt == request.time;
+    }
+
+    function isValidBookedSlot(data, slotId) {
+      return data.keys().hasAll([
+        'date', 'time', 'appointmentId', 'userId', 'durationMinutes', 'status', 'createdAt'
+      ]) && data.keys().hasOnly([
+        'date', 'time', 'appointmentId', 'userId', 'durationMinutes', 'status', 'createdAt'
+      ]) &&
+      isValidSlotId(slotId) &&
+      isValidDateStr(data.date) &&
+      isValidTimeStr(data.time) &&
+      isValidId(data.appointmentId) &&
+      isValidId(data.userId) &&
+      data.durationMinutes is number && data.durationMinutes >= 5 && data.durationMinutes <= 360 &&
+      data.status == 'active' &&
+      data.createdAt == request.time;
+    }
+
+    function isValidQueueTicket(data) {
+      return data.keys().hasAll([
+        'ticketCode', 'clientAlias', 'userId', 'serviceId', 'serviceName',
+        'durationMinutes', 'status', 'isWalkIn', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'ticketCode', 'clientAlias', 'userId', 'serviceId', 'serviceName',
+        'durationMinutes', 'status', 'isWalkIn', 'createdAt', 'updatedAt'
+      ]) &&
+      data.ticketCode is string && data.ticketCode.size() >= 2 && data.ticketCode.size() <= 12 &&
+      data.clientAlias is string && data.clientAlias.size() >= 2 && data.clientAlias.size() <= 40 &&
+      isValidId(data.userId) &&
+      isValidId(data.serviceId) &&
+      data.serviceName is string && data.serviceName.size() >= 2 && data.serviceName.size() <= 60 &&
+      data.durationMinutes is number && data.durationMinutes >= 5 && data.durationMinutes <= 360 &&
+      data.status in ['waiting', 'called', 'in_service', 'completed', 'cancelled'] &&
+      data.isWalkIn is bool &&
+      data.createdAt is timestamp &&
+      data.updatedAt == request.time;
+    }
+
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['email', 'addedBy', 'createdAt']) &&
+      data.keys().hasOnly(['email', 'addedBy', 'createdAt']) &&
+      data.email is string && data.email.size() >= 5 && data.email.size() <= 120 &&
+      data.addedBy is string && data.addedBy == request.auth.uid &&
+      data.createdAt == request.time;
+    }
+
+    // --- Collection Rules ---
+
+    // Services catalog: public non-PII read for active services, admin full access
+    match /services/{serviceId} {
+      allow get: if isValidId(serviceId) && (isAdmin() || resource == null || resource.data.active == true);
+      allow list: if isAdmin() || resource.data.active == true;
+      allow create, update: if isAdmin() && isValidId(serviceId) && isValidService(incoming());
+      allow delete: if isAdmin() && isValidId(serviceId);
+    }
+
+    // Shop availability config: public non-PII read, admin write
+    match /shopConfig/{configId} {
+      allow get: if isValidId(configId) && configId == 'availability' && (resource == null || resource.data.queueOpen is bool);
+      allow list: if false;
+      allow create, update: if isAdmin() && configId == 'availability' && isValidAvailabilityConfig(incoming());
+      allow delete: if false;
+    }
+
+    // Calendar date overrides (holidays & Sunday/Monday open exceptions)
+    match /dateOverrides/{dateId} {
+      allow get: if isValidDateStr(dateId) && (resource == null || resource.data.mode in ['blocked', 'open_exception']);
+      allow list: if resource.data.mode in ['blocked', 'open_exception'];
+      allow create: if isAdmin() && isValidDateStr(dateId) && isValidDateOverride(incoming(), dateId) &&
+        incoming().createdBy == request.auth.uid && incoming().createdAt == request.time;
+      allow update: if isAdmin() && isValidDateStr(dateId) && isValidDateOverride(incoming(), dateId) &&
+        incoming().createdBy == existing().createdBy && incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidDateStr(dateId);
+    }
+
+    // Appointments (contains PII — strict owner or admin isolation)
+    match /appointments/{appointmentId} {
+      allow get: if isValidId(appointmentId) && (isAdmin() || isOwner(existing().userId));
+      allow list: if isAdmin() || (isVerifiedUser() && resource.data.userId == request.auth.uid);
+
+      allow create: if isVerifiedUser() &&
+        isValidId(appointmentId) &&
+        isValidAppointment(incoming()) &&
+        (incoming().userId == request.auth.uid || isAdmin()) &&
+        incoming().status == 'confirmed' &&
+        incoming().createdAt == request.time &&
+        exists(/databases/$(database)/documents/services/$(incoming().serviceId)) &&
+        existsAfter(/databases/$(database)/documents/bookedSlots/$(incoming().slotId));
+
+      allow update: if isVerifiedUser() &&
+        isValidId(appointmentId) &&
+        isValidAppointment(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().serviceId == existing().serviceId &&
+        incoming().date == existing().date &&
+        incoming().time == existing().time &&
+        incoming().slotId == existing().slotId &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          isAdmin() ||
+          (
+            isOwner(existing().userId) &&
+            existing().status == 'confirmed' &&
+            incoming().status == 'cancelled' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(appointmentId);
+    }
+
+    // Public non-PII slot locks (prevents double-booking)
+    match /bookedSlots/{slotId} {
+      allow get: if isValidSlotId(slotId) && (resource == null || resource.data.status == 'active');
+      allow list: if resource.data.status == 'active';
+
+      allow create: if isVerifiedUser() &&
+        isValidBookedSlot(incoming(), slotId) &&
+        (incoming().userId == request.auth.uid || isAdmin()) &&
+        existsAfter(/databases/$(database)/documents/appointments/$(incoming().appointmentId));
+
+      allow update: if false;
+
+      allow delete: if isVerifiedUser() && isValidSlotId(slotId) && (
+        isAdmin() || isOwner(existing().userId)
+      );
+    }
+
+    // Live online queue board (non-PII alias & status)
+    match /queueTickets/{ticketId} {
+      allow get: if isValidId(ticketId) && (
+        isAdmin() ||
+        isOwner(existing().userId) ||
+        existing().status in ['waiting', 'called', 'in_service']
+      );
+      allow list: if isAdmin() ||
+        (isVerifiedUser() && resource.data.userId == request.auth.uid) ||
+        (resource.data.status in ['waiting', 'called', 'in_service']);
+
+      allow create: if isVerifiedUser() &&
+        isValidId(ticketId) &&
+        isValidQueueTicket(incoming()) &&
+        (
+          (incoming().userId == request.auth.uid && incoming().isWalkIn == false) ||
+          isAdmin()
+        ) &&
+        incoming().status == 'waiting' &&
+        incoming().createdAt == request.time &&
+        exists(/databases/$(database)/documents/services/$(incoming().serviceId));
+
+      allow update: if isVerifiedUser() &&
+        isValidId(ticketId) &&
+        isValidQueueTicket(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().ticketCode == existing().ticketCode &&
+        incoming().isWalkIn == existing().isWalkIn &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          isAdmin() ||
+          (
+            isOwner(existing().userId) &&
+            existing().status in ['waiting', 'called'] &&
+            incoming().status == 'cancelled' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(ticketId);
+    }
+
+    // Admin registry
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && (isAdmin() || isOwner(uid));
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(uid) && isValidAdminUser(incoming());
+      allow delete: if isAdmin() && isValidId(uid);
+    }
+  }
+}

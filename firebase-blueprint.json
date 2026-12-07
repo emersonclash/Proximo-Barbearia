@@ -1,0 +1,414 @@
+{
+  "entities": {
+    "ServiceItem": {
+      "title": "ServiceItem",
+      "description": "Barbershop haircut or grooming service offered to clients.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60,
+          "description": "Display name of the service (e.g., Corte Simples, Barba Apenas)."
+        },
+        "description": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 200,
+          "description": "Short explanation of what the service includes."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["corte", "barba", "combo", "quimica", "acabamento"],
+          "description": "Service category."
+        },
+        "priceBrl": {
+          "type": "number",
+          "description": "Price in Brazilian Reais (BRL)."
+        },
+        "durationMinutes": {
+          "type": "number",
+          "description": "Estimated service duration in minutes."
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Whether the service is currently available for booking."
+        },
+        "sortOrder": {
+          "type": "number",
+          "description": "Sort order in the service catalog."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "name",
+        "description",
+        "category",
+        "priceBrl",
+        "durationMinutes",
+        "active",
+        "sortOrder",
+        "updatedAt"
+      ]
+    },
+    "AvailabilityConfig": {
+      "title": "AvailabilityConfig",
+      "description": "Weekly barber operating days, working hours, lunch break, and queue toggle.",
+      "type": "object",
+      "properties": {
+        "sunOpen": { "type": "boolean" },
+        "monOpen": { "type": "boolean" },
+        "tueOpen": { "type": "boolean" },
+        "wedOpen": { "type": "boolean" },
+        "thuOpen": { "type": "boolean" },
+        "friOpen": { "type": "boolean" },
+        "satOpen": { "type": "boolean" },
+        "openTime": {
+          "type": "string",
+          "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+          "maxLength": 5
+        },
+        "closeTime": {
+          "type": "string",
+          "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+          "maxLength": 5
+        },
+        "hasLunchBreak": { "type": "boolean" },
+        "lunchStart": {
+          "type": "string",
+          "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+          "maxLength": 5
+        },
+        "lunchEnd": {
+          "type": "string",
+          "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+          "maxLength": 5
+        },
+        "slotIntervalMinutes": { "type": "number" },
+        "queueOpen": { "type": "boolean" },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "sunOpen",
+        "monOpen",
+        "tueOpen",
+        "wedOpen",
+        "thuOpen",
+        "friOpen",
+        "satOpen",
+        "openTime",
+        "closeTime",
+        "hasLunchBreak",
+        "lunchStart",
+        "lunchEnd",
+        "slotIntervalMinutes",
+        "queueOpen",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    "DateOverride": {
+      "title": "DateOverride",
+      "description": "Specific calendar date exception (either blocking a holiday/day off or opening a Sunday/Monday).",
+      "type": "object",
+      "properties": {
+        "date": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "maxLength": 10
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["blocked", "open_exception"]
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "customOpenTime": {
+          "type": "string",
+          "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+          "maxLength": 5
+        },
+        "customCloseTime": {
+          "type": "string",
+          "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+          "maxLength": 5
+        },
+        "createdBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "date",
+        "mode",
+        "reason",
+        "customOpenTime",
+        "customCloseTime",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Appointment": {
+      "title": "Appointment",
+      "description": "Client appointment booking with PII protected by owner/admin isolation.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "clientName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "clientPhone": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 24
+        },
+        "clientEmail": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "serviceId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 64
+        },
+        "serviceName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "priceBrl": { "type": "number" },
+        "durationMinutes": { "type": "number" },
+        "date": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "maxLength": 10
+        },
+        "time": {
+          "type": "string",
+          "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+          "maxLength": 5
+        },
+        "slotId": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}$",
+          "maxLength": 16
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "status": {
+          "type": "string",
+          "enum": ["confirmed", "in_progress", "completed", "cancelled"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "clientName",
+        "clientPhone",
+        "clientEmail",
+        "serviceId",
+        "serviceName",
+        "priceBrl",
+        "durationMinutes",
+        "date",
+        "time",
+        "slotId",
+        "notes",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BookedSlot": {
+      "title": "BookedSlot",
+      "description": "Public non-PII slot lock preventing double booking for a date and time.",
+      "type": "object",
+      "properties": {
+        "date": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "maxLength": 10
+        },
+        "time": {
+          "type": "string",
+          "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+          "maxLength": 5
+        },
+        "appointmentId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "userId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "durationMinutes": { "type": "number" },
+        "status": {
+          "type": "string",
+          "enum": ["active"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "date",
+        "time",
+        "appointmentId",
+        "userId",
+        "durationMinutes",
+        "status",
+        "createdAt"
+      ]
+    },
+    "QueueTicket": {
+      "title": "QueueTicket",
+      "description": "Live online queue ticket without sensitive PII.",
+      "type": "object",
+      "properties": {
+        "ticketCode": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 12
+        },
+        "clientAlias": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "userId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "serviceId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 64
+        },
+        "serviceName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "durationMinutes": { "type": "number" },
+        "status": {
+          "type": "string",
+          "enum": ["waiting", "called", "in_service", "completed", "cancelled"]
+        },
+        "isWalkIn": { "type": "boolean" },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ticketCode",
+        "clientAlias",
+        "userId",
+        "serviceId",
+        "serviceName",
+        "durationMinutes",
+        "status",
+        "isWalkIn",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized barber/admin UID registry.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "addedBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "addedBy", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/services/{serviceId}": {
+      "schema": { "$ref": "#/entities/ServiceItem" },
+      "description": "Catalog of haircuts and grooming services."
+    },
+    "/shopConfig/{configId}": {
+      "schema": { "$ref": "#/entities/AvailabilityConfig" },
+      "description": "Shop weekly schedule, hours, and queue availability."
+    },
+    "/dateOverrides/{dateId}": {
+      "schema": { "$ref": "#/entities/DateOverride" },
+      "description": "Holiday blocks and Sunday/Monday open exceptions keyed by YYYY-MM-DD."
+    },
+    "/appointments/{appointmentId}": {
+      "schema": { "$ref": "#/entities/Appointment" },
+      "description": "Private client appointments with phone/email PII."
+    },
+    "/bookedSlots/{slotId}": {
+      "schema": { "$ref": "#/entities/BookedSlot" },
+      "description": "Non-PII slot locks ensuring atomic single-booking per date and time."
+    },
+    "/queueTickets/{ticketId}": {
+      "schema": { "$ref": "#/entities/QueueTicket" },
+      "description": "Live online queue tickets visible on the active board."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Barber/admin role records."
+    }
+  }
+}
